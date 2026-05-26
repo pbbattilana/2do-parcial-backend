@@ -46,6 +46,10 @@ class Ocupacion(Base):
     inicio_reserva: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     duracion_prevista_hs: Mapped[int] = mapped_column(Integer, nullable=False)
     fin_real: Mapped[datetime] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False
+    )
 
     espacio: Mapped["Espacio"] = relationship("Espacio", back_populates="ocupaciones")
 

@@ -1,0 +1,161 @@
+{
+  "info": {
+    "name": "Defensa TP2 - Estacionamiento Tarifado",
+    "description": "Casos de prueba sugeridos para defensa: flujos exitosos, errores, borde, disponibilidad y superposición.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {"key": "base_url", "value": "http://localhost:8000"},
+    {"key": "calle_test", "value": "Defensa"},
+    {"key": "calle_id", "value": "1"},
+    {"key": "espacio_id", "value": "1"},
+    {"key": "ocupacion_id", "value": "1"}
+  ],
+  "item": [
+    {
+      "name": "01 - Setup",
+      "item": [
+        {
+          "name": "Crear calle de prueba",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "url": "{{base_url}}/calles/",
+            "body": {"mode": "raw", "raw": "{\n  \"nombre\": \"{{calle_test}}\"\n}"}
+          }
+        },
+        {
+          "name": "Crear espacio de prueba",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "url": "{{base_url}}/espacios/",
+            "body": {"mode": "raw", "raw": "{\n  \"numero\": 100,\n  \"calle_id\": {{calle_id}},\n  \"duracion_min_hs\": 1,\n  \"duracion_max_hs\": 24\n}"}
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - Flujos exitosos",
+      "item": [
+        {
+          "name": "Alta ocupación válida (201)",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "url": "{{base_url}}/ocupaciones/",
+            "body": {"mode": "raw", "raw": "{\n  \"calle\": \"{{calle_test}}\",\n  \"numero_espacio\": 100,\n  \"chapa\": \"AAA111\",\n  \"inicio_reserva\": \"2026-05-26T09:00:00\",\n  \"duracion_prevista_hs\": 2\n}"}
+          }
+        },
+        {
+          "name": "Finalización válida (200)",
+          "request": {
+            "method": "PATCH",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "url": "{{base_url}}/ocupaciones/{{ocupacion_id}}/finalizar",
+            "body": {"mode": "raw", "raw": "{\n  \"fin_real\": \"2026-05-26T10:30:00\"\n}"}
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - Superposición y borde",
+      "item": [
+        {
+          "name": "Superposición parcial mismo espacio (409)",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "url": "{{base_url}}/ocupaciones/",
+            "body": {"mode": "raw", "raw": "{\n  \"calle\": \"{{calle_test}}\",\n  \"numero_espacio\": 100,\n  \"chapa\": \"BBB222\",\n  \"inicio_reserva\": \"2026-05-26T09:30:00\",\n  \"duracion_prevista_hs\": 1\n}"}
+          }
+        },
+        {
+          "name": "Frontera exacta permitida fin==inicio (201)",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "url": "{{base_url}}/ocupaciones/",
+            "body": {"mode": "raw", "raw": "{\n  \"calle\": \"{{calle_test}}\",\n  \"numero_espacio\": 100,\n  \"chapa\": \"CCC333\",\n  \"inicio_reserva\": \"2026-05-26T11:00:00\",\n  \"duracion_prevista_hs\": 1\n}"}
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - Validaciones",
+      "item": [
+        {
+          "name": "Duración 0 (422)",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "url": "{{base_url}}/ocupaciones/",
+            "body": {"mode": "raw", "raw": "{\n  \"calle\": \"{{calle_test}}\",\n  \"numero_espacio\": 100,\n  \"chapa\": \"DDD444\",\n  \"inicio_reserva\": \"2026-05-26T11:00:00\",\n  \"duracion_prevista_hs\": 0\n}"}
+          }
+        },
+        {
+          "name": "Duración >24 (422)",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "url": "{{base_url}}/ocupaciones/",
+            "body": {"mode": "raw", "raw": "{\n  \"calle\": \"{{calle_test}}\",\n  \"numero_espacio\": 100,\n  \"chapa\": \"EEE555\",\n  \"inicio_reserva\": \"2026-05-26T11:00:00\",\n  \"duracion_prevista_hs\": 25\n}"}
+          }
+        },
+        {
+          "name": "Inicio futuro (400)",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "url": "{{base_url}}/ocupaciones/",
+            "body": {"mode": "raw", "raw": "{\n  \"calle\": \"{{calle_test}}\",\n  \"numero_espacio\": 100,\n  \"chapa\": \"FFF666\",\n  \"inicio_reserva\": \"2030-01-01T10:00:00\",\n  \"duracion_prevista_hs\": 1\n}"}
+          }
+        },
+        {
+          "name": "Mismo vehículo en solapamiento (409)",
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "url": "{{base_url}}/ocupaciones/",
+            "body": {"mode": "raw", "raw": "{\n  \"calle\": \"{{calle_test}}\",\n  \"numero_espacio\": 100,\n  \"chapa\": \"AAA111\",\n  \"inicio_reserva\": \"2026-05-26T09:15:00\",\n  \"duracion_prevista_hs\": 1\n}"}
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 - Disponibilidad e historial",
+      "item": [
+        {
+          "name": "Disponibilidad por rango (200)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/disponibilidad/?desde=2026-05-26T09:00:00&hasta=2026-05-26T12:00:00&calle={{calle_test}}"
+          }
+        },
+        {
+          "name": "Historial por calle (200)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/ocupaciones/?calle={{calle_test}}"
+          }
+        },
+        {
+          "name": "Historial por chapa (200)",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/ocupaciones/?chapa=AAA111"
+          }
+        },
+        {
+          "name": "Refinalizar ocupación (409)",
+          "request": {
+            "method": "PATCH",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "url": "{{base_url}}/ocupaciones/{{ocupacion_id}}/finalizar",
+            "body": {"mode": "raw", "raw": "{\n  \"fin_real\": \"2026-05-26T11:30:00\"\n}"}
+          }
+        }
+      ]
+    }
+  ]
+}

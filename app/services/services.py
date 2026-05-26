@@ -102,7 +102,8 @@ def _hay_conflicto(db: Session, espacio_id: int, inicio: datetime, fin: datetime
 
     ocupaciones = query.all()
     for oc in ocupaciones:
-        if oc.fin_previsto > inicio:
+        fin_existente = oc.fin_real or oc.fin_previsto
+        if fin_existente > inicio:
             return True
     return False
 
@@ -113,7 +114,25 @@ def registrar_ocupacion(db: Session, data: OcupacionCreate) -> Ocupacion:
     if espacio.estado == EstadoEspacio.inhabilitado:
         raise HTTPException(status_code=400, detail="El espacio está inhabilitado")
 
+    if data.inicio_reserva > datetime.utcnow():
+        raise HTTPException(status_code=400, detail="No se permiten reservas futuras")
+
+    if data.duracion_prevista_hs < espacio.duracion_min_hs or data.duracion_prevista_hs > espacio.duracion_max_hs:
+        raise HTTPException(
+            status_code=400,
+            detail=f"La duración debe estar entre {espacio.duracion_min_hs} y {espacio.duracion_max_hs} hs",
+        )
+
     fin_previsto = data.inicio_reserva + timedelta(hours=data.duracion_prevista_hs)
+
+    ocupacion_vehiculo = db.query(Ocupacion).filter(
+        Ocupacion.chapa == data.chapa.upper(),
+        Ocupacion.fin_real == None,
+        Ocupacion.inicio_reserva < fin_previsto,
+    ).all()
+    for oc in ocupacion_vehiculo:
+        if oc.fin_previsto > data.inicio_reserva:
+            raise HTTPException(status_code=409, detail="El vehículo ya tiene una ocupación activa en ese rango")
 
     if _hay_conflicto(db, espacio.id, data.inicio_reserva, fin_previsto):
         raise HTTPException(status_code=409, detail="El espacio ya está ocupado en ese rango horario")
@@ -137,7 +156,7 @@ def finalizar_ocupacion(db: Session, ocupacion_id: int, fin_real: datetime) -> O
     if not ocupacion:
         raise HTTPException(status_code=404, detail="Ocupación no encontrada")
     if ocupacion.fin_real is not None:
-        raise HTTPException(status_code=400, detail="La ocupación ya fue finalizada")
+        raise HTTPException(status_code=409, detail="La ocupación ya fue finalizada")
     if fin_real < ocupacion.inicio_reserva:
         raise HTTPException(status_code=400, detail="El fin real no puede ser anterior al inicio")
 
@@ -183,14 +202,16 @@ def obtener_ocupacion(db: Session, ocupacion_id: int) -> Ocupacion:
     return oc
 
 def consultar_disponibles(db: Session, desde: datetime, hasta: datetime, calle: str | None = None) -> list[Espacio]:
-    fin_previsto_expr = Ocupacion.inicio_reserva + func.make_interval(0, 0, 0, 0, Ocupacion.duracion_prevista_hs, 0, 0)
+    fin_real_o_previsto = func.coalesce(
+        Ocupacion.fin_real,
+        Ocupacion.inicio_reserva + func.make_interval(0, 0, 0, 0, Ocupacion.duracion_prevista_hs, 0, 0),
+    )
 
     ids_ocupados = (
         db.query(Ocupacion.espacio_id)
         .filter(
-            Ocupacion.fin_real == None,
             Ocupacion.inicio_reserva < hasta,
-            fin_previsto_expr > desde,
+            fin_real_o_previsto > desde,
         )
         .distinct()
     )
