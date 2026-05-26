@@ -65,6 +65,8 @@ class OcupacionCreate(BaseModel):
     def duracion_valida(cls, v: int) -> int:
         if v <= 0:
             raise ValueError("La duración debe ser mayor a 0 hs")
+        if v > 24:
+            raise ValueError("La duración no puede superar 24 hs")
         return v
 
 class OcupacionFinalizarIn(BaseModel):
